@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Quebra Baqueta: simulador de bateria</title><meta name="description" content="Simulador de bateria em 3D no navegador, com som de bateria de verdade, banda e plateia."><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#050507;color:#f3ead9;font:500 16px/1.45 "Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}body.play #c{cursor:crosshair}
+h1,h2,.num{font-family:Impact,"Haettenschweiler","Arial Narrow Bold","Roboto Condensed",sans-serif;font-weight:400;letter-spacing:.01em;line-height:.92;text-transform:uppercase}
+section{position:fixed;transition:opacity .35s,visibility .35s}.off{opacity:0!important;visibility:hidden;pointer-events:none!important}button.off{display:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#050507;font-size:20px;transition:opacity .7s;z-index:9}#load.done{opacity:0;pointer-events:none}
+#title{inset:0;display:flex;flex-direction:column;justify-content:center;padding:4vh 6vw;background:linear-gradient(90deg,rgba(5,5,8,.86),rgba(5,5,8,.5) 38%,transparent 62%);gap:22px;overflow:auto}
+h1{font-size:clamp(56px,9.4vw,138px);color:#f3ead9}h1 i{font-style:normal;color:#e0503c;display:block}
+#title p{max-width:30em;opacity:.86}
+#songs{display:flex;flex-direction:column;width:min(420px,100%)}.song{display:flex;justify-content:space-between;align-items:baseline;gap:16px;text-align:left;background:none;border:0;border-top:1px solid rgba(243,234,217,.22);padding:12px 10px 12px 0;color:inherit;font:inherit;cursor:pointer}.song:last-child{border-bottom:1px solid rgba(243,234,217,.22)}.song strong{font-size:19px;font-weight:600}.song span{font-size:14px;opacity:.7;white-space:nowrap}.song[aria-pressed=true]{color:#ff8a70}.song[aria-pressed=true]::before{content:"";align-self:center;width:7px;height:7px;margin-right:-6px;border-radius:50%;background:#e0503c;flex:none}.song strong{margin-right:auto}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}#levels button{background:none;border:0;border-bottom:2px solid transparent;color:inherit;font:inherit;opacity:.65;padding:6px 2px;margin-right:14px;cursor:pointer}#levels button[aria-pressed=true]{opacity:1;border-color:#e0503c}
+.b{font:600 17px/1 "Segoe UI",system-ui,sans-serif;padding:15px 24px;border:0;background:rgba(243,234,217,.13);color:#f3ead9;cursor:pointer}.b.main{background:#e0503c;color:#fff}.b:hover{filter:brightness(1.15)}button:focus-visible,summary:focus-visible{outline:2px solid #ffd070;outline-offset:3px}
+.link{background:none;border:0;color:inherit;font:inherit;font-size:14px;opacity:.75;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px 0}
+details{font-size:13px;max-width:44em}summary{cursor:pointer;opacity:.75;width:max-content;font-size:14px}details p{margin-top:8px;max-width:none!important}a{color:#ffb08f}
+#hud{inset:0;pointer-events:none;text-shadow:0 1px 8px #000}#hud .top{position:absolute;left:0;right:0;top:0;height:3px;background:rgba(255,255,255,.12)}#prog{height:100%;background:#e0503c;transform-origin:0 0;transform:scaleX(0)}#hud .r{position:absolute;right:28px;top:22px;text-align:right}#score{font-size:44px}#combo{font-size:15px;min-height:1.4em}#name{position:absolute;left:28px;top:24px;font-weight:600}
+#judge{position:fixed;left:50%;top:21%;transform:translate(-50%,-50%);font:italic 700 26px/1 "Segoe UI",system-ui,sans-serif;opacity:0;pointer-events:none;text-shadow:0 2px 14px #000}#judge.big{font:400 64px/1 Impact,"Arial Narrow Bold",sans-serif;text-transform:uppercase}
+#tags{position:fixed;inset:0;pointer-events:none;transition:opacity .3s}.tag{position:absolute;left:0;top:0;min-width:28px;height:28px;padding:0 7px;display:grid;place-items:center;font:700 14px/1 "Segoe UI",system-ui,sans-serif;color:#15100c;background:rgba(243,234,217,.88);border-radius:5px}
+#hint{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);text-align:center;width:min(92vw,720px);pointer-events:none;text-shadow:0 1px 8px #000;font-size:15px}
+#back{position:fixed;left:24px;bottom:18px;opacity:.7}
+#over{inset:0;display:flex;flex-direction:column;justify-content:center;padding:4vh 6vw;gap:20px;background:linear-gradient(90deg,rgba(5,5,8,.86),rgba(5,5,8,.4) 42%,transparent 66%)}h2{font-size:clamp(44px,6.4vw,92px);max-width:6em}dl{display:grid;grid-template-columns:auto auto;gap:5px 34px;width:max-content;font-size:18px}dt{opacity:.72}dd{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+#turn{inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;padding:0 24px;gap:18px;align-items:flex-start;background:#050507}#pausebox{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:rgba(5,5,8,.72)}
+body.play #hint{bottom:auto;top:22px}
+@media(max-width:700px){#title{justify-content:flex-end;padding:20px 20px 28px;gap:14px;background:linear-gradient(0deg,rgba(5,5,8,.94) 46%,transparent 82%)}#title>p{display:none}.song{padding:10px 0}.song span{font-size:13px}.b{padding:14px 18px;font-size:16px}#over{justify-content:flex-end;padding:20px 20px 40px;background:linear-gradient(0deg,rgba(5,5,8,.94) 40%,transparent 85%)}#hud .r{right:16px;top:14px}#score{font-size:32px}#name{left:16px;top:16px}#hint{bottom:52px;font-size:14px}.tag{min-width:22px;height:22px;font-size:12px}}
+@media(max-height:760px) and (min-width:701px){#title{gap:14px}h1{font-size:clamp(48px,12vh,100px)}.song{padding:8px 10px 8px 0}}
+@media(hover:none){.tag{display:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script></head>
+<body><canvas id="c"></canvas><div id="tags"></div><div id="judge"></div>
+<section id="hud" class="off"><div class="top"><div id="prog"></div></div><div id="name"></div><div class="r"><div id="score" class="num">0</div><div id="combo"></div></div></section>
+<p id="hint"></p><button id="back" class="link off">Voltar ao menu</button>
+<section id="title"><h1>Quebra <i>Baqueta</i></h1><p>Você senta na bateria e a arena está cheia. O som é de uma bateria de verdade, gravada batida por batida.</p><div id="songs"></div><div id="levels"><button data-l="0">Fácil</button><button data-l="1">Médio</button><button data-l="2">Completo</button></div><div class="row"><button id="go" class="b main">Tocar com a banda</button><button id="free" class="b">Tocar livre</button><button id="watch" class="b">Assistir</button></div><div><button id="midi" class="link">Ligar bateria eletrônica</button><details><summary>Créditos</summary><p>CC BY 4.0, adaptados: <a href="https://sketchfab.com/3d-models/99218427e7a2424ea8afc9b8c668a5c7" target="_blank" rel="noopener">Drum Kit</a>, Serg.Morgun. <a href="https://sketchfab.com/3d-models/7ab6e59ba93b46bd8afa981fef92f114" target="_blank" rel="noopener">Guitar</a>, IronCladMax501. <a href="https://sketchfab.com/3d-models/a7ffc570d3fe41c89b9dde195ab0faea" target="_blank" rel="noopener">Electric Guitar Explorer</a>, skabl_yt. <a href="https://sketchfab.com/3d-models/5c4c4769394349d3a5d320ed46cc7db1" target="_blank" rel="noopener">Old amp</a>, hypermegadev. <a href="https://sketchfab.com/3d-models/be94233262e24cbfa3723b607567afac" target="_blank" rel="noopener">Stage Monitor Speaker</a>, sousinho. <a href="https://sketchfab.com/3d-models/f43719b6267645a587a9d3959b5f2d2b" target="_blank" rel="noopener">Square Truss</a>, akerStudio. <a href="https://sketchfab.com/3d-models/3f838303f817454e9be539e244d039ac" target="_blank" rel="noopener">stage light</a>, DanartriDonuth. Bateria gravada: <a href="https://github.com/sfzinstruments/DrumGizmo.DRSKit" target="_blank" rel="noopener">DRSKit</a>, DrumGizmo e DRSDrums. CC0: guitarra e baixo da Karoryfer, pessoas do MakeHuman, plateia do OpenGameArt.</p></details></div></section>
+<section id="over" class="off"><h2 id="ot"></h2><dl id="os"></dl><div class="row"><button id="again" class="b main">Tocar de novo</button><button id="menu" class="b">Escolher outra</button><button id="fix" class="b off">Compensar meu atraso</button></div></section>
+<section id="pausebox" class="off"><h2>Pausa</h2><div class="row"><button id="cont" class="b main">Continuar</button><button id="quit" class="b">Sair da música</button></div></section>
+<section id="turn" class="off"><h2>Deita o celular</h2><p>A bateria é larga, de lado cabe tudo.</p><button id="turnback" class="b">Voltar ao menu</button></section>
+<div id="load">Montando o palco</div><script type="module">
+const box = document.getElementById('load'), KEY = 'load-retry';
+let n = 0; try { n = +sessionStorage.getItem(KEY) || 0; } catch { n = 3; }
+const keep = (v) => { try { sessionStorage.setItem(KEY, v); } catch {} };
+// A failed module stays cached as failed, so only a reload can try it again.
+import('./src/main.js').then(() => keep(0), (err) => {
+  console.error(err); box.dataset.failed = 1;
+  if (n < 3) { keep(n + 1); box.textContent = 'A conexão falhou, tentando de novo'; setTimeout(() => location.reload(), 1200); return; }
+  keep(0); box.textContent = document.createElement('canvas').getContext('webgl2') ? 'Não deu pra carregar. Atualiza a página pra tentar de novo.' : 'Este navegador não tem WebGL 2, que o jogo precisa.';
+});
+</script></body></html>

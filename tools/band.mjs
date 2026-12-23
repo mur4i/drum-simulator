@@ -1,0 +1,22 @@
+// Renders the backing band. node band.mjs <samples dir> <out dir> [song id]
+import fs from 'node:fs';import path from 'node:path';import{spawnSync}from'node:child_process';import{pathToFileURL}from'node:url';
+import{SONGS,line,stepLen,songLen}from'../src/songs.js';
+const[,,SRC,OUT,only]=process.argv,SR=44100,N=['c','db','d','eb','e','f','gb','g','ab','a','bb','b'];
+const ff=(args,input)=>{const r=spawnSync('ffmpeg',['-v','error',...args],{input,maxBuffer:2**31-1});if(r.status)throw new Error(String(r.stderr).slice(-300));return new Float32Array(r.stdout.buffer.slice(r.stdout.byteOffset,r.stdout.byteOffset+r.stdout.length))};
+const cache={},load=(f)=>cache[f]??=(()=>{const d=ff(['-i',f,'-ac','1','-ar',SR,'-f','f32le','-']);let p=0;for(const v of d)p=Math.max(p,Math.abs(v));let i=0;while(i<d.length&&Math.abs(d[i])<p*.04)i++;const o=d.slice(Math.max(0,i-40));for(let k=0;k<o.length;k++)o[k]/=p;return o})();
+const name=(m)=>N[m%12]+(Math.floor(m/12));
+const lib={gs:(m,r)=>find('gtr/Samples/green/ord/twang_',m,r,'_f_rr',4,40),gp:(m,r)=>find('gtr/Samples/green/stac/staccato_',m,r,'_rr',4,40),bs:(m,r)=>find('bass/sustain/',m,r,'_f_rr',4,25)};
+// Nearest recorded pitch, then resample. File octave names sit one above MIDI convention.
+function find(pre,m,r,mid,rr,lo){for(let d=0;d<8;d++)for(const s of[m-d,m+d]){if(s<lo)continue;for(let q=0;q<rr;q++){const f=path.join(SRC,`${pre}${name(s)}${mid}${(r+q)%rr+1}.wav`);if(fs.existsSync(f)&&fs.readFileSync(f).subarray(0,4).toString()==='RIFF'){try{return[load(f),2**((m-s)/12)]}catch(e){console.log('skip',path.basename(f))}}}}throw new Error('no sample '+pre+m)}
+function put(buf,[d,rate],at,len,g,rel=.03){const n=Math.min(Math.round(len*SR),Math.floor(d.length/rate)-2,buf.length-at),R=Math.round(rel*SR);for(let i=0;i<n;i++){const x=i*rate,k=x|0,e=i>n-R?(n-i)/R:1;buf[at+i]+=(d[k]+(d[k+1]-d[k])*(x-k))*g*e}}
+let sd=7;const rnd=()=>(sd=(Math.imul(sd,1664525)+1013904223)>>>0)/4294967296;
+const AMP=(drive)=>[`highpass=f=110,equalizer=f=750:t=q:w=.7:g=4,volume=${drive},aresample=176400,asoftclip=type=tanh,highpass=f=70,volume=2.2,asoftclip=type=tanh,aresample=${SR}`,'highpass=f=85,equalizer=f=115:t=q:w=1:g=3,equalizer=f=420:t=q:w=.9:g=-4,equalizer=f=2300:t=q:w=.8:g=4,lowpass=f=4900,lowpass=f=5400,lowpass=f=7000'].join(',');
+for(const s of SONGS){if(only&&s.id!==only)continue;const st=stepLen(s),L=Math.ceil((songLen(s)+1.5)*SR),mk=()=>new Float32Array(L),gl=mk(),gr=mk(),lead=mk(),cl=mk(),bs=mk();
+ let r=0;for(const n of line(s,'g')){const len=n.len*st-(n.kind==='p'?0:.012);for(const[b,side]of[[gl,0],[gr,1]]){r++;const at=Math.max(0,Math.round((n.step*st+(side?.006:.0)+rnd()*.004)*SR));const mute=n.kind==='p';for(const[iv,g]of[[0,1],[7,.8],[12,mute?0:.55]])if(g){const m=n.midi+iv;put(b,mute?lib.gp(m,r+iv):lib.gs(m,r+iv),at,mute?Math.min(len,.16):len,g*.5,mute?.03:.05)}}}
+ for(const n of line(s,'l'))put(lead,lib.gs(n.midi,n.step),Math.round(n.step*st*SR),n.len*st,.8,.04);
+ for(const n of line(s,'a'))put(cl,lib.gs(n.midi,n.step),Math.round(n.step*st*SR),Math.max(n.len*st,1.6),.4,.5);
+ for(const n of line(s,'b'))put(bs,lib.bs(n.midi,n.step),Math.round(n.step*st*SR),n.len*st-.01,.8,.03);
+ const F={gl,gr,lead,cl,bs};for(const k in F)fs.writeFileSync(`${OUT}/${k}.f32`,Buffer.from(F[k].buffer));
+ const I=(k)=>['-f','f32le','-ar',SR,'-ac','1','-i',`${OUT}/${k}.f32`];
+ ff([...['gl','gr','lead','cl','bs'].flatMap(I),'-filter_complex',`[0]${AMP(9)},pan=stereo|c0=.95*c0|c1=.18*c0[a];[1]${AMP(8)},equalizer=f=1500:t=q:w=1:g=2,pan=stereo|c0=.18*c0|c1=.95*c0[b];[2]${AMP(14)},aecho=.9:.5:${Math.round(st*3000)}|${Math.round(st*6000)}:.32|.16,volume=.62,pan=stereo|c0=.75*c0|c1=.62*c0[c];[3]highpass=f=140,treble=g=5:f=3500,chorus=.7:.8:42|57:.3|.25:.3|.35:1.6|2,aecho=.9:.6:${Math.round(st*3000)}:.3,volume=1.5,pan=stereo|c0=.7*c0|c1=.8*c0[d];[4]asplit[x][y];[x]lowpass=f=260,volume=2.0[x2];[y]highpass=f=260,volume=7,asoftclip=type=tanh,lowpass=f=3400,volume=.33[y2];[x2][y2]amix=inputs=2:normalize=0,acompressor=threshold=-16dB:ratio=4:attack=8:release=120:makeup=1.6,pan=stereo|c0=.8*c0|c1=.8*c0[e];[a][b][c][d][e]amix=inputs=5:weights=.42 .42 .5 .8 .85:normalize=0,highpass=f=34,loudnorm=I=-17:TP=-2:LRA=9,aresample=${SR}[o]`,'-map','[o]','-c:a','libmp3lame','-b:a','160k','-y',`${OUT}/${s.id}.mp3`,'-map','[a]','-f','null','-'].slice(0,-5));
+ console.log(s.id,s.bars.length,'bars',songLen(s).toFixed(1)+'s',(fs.statSync(`${OUT}/${s.id}.mp3`).size/1e6).toFixed(1)+'MB')}
